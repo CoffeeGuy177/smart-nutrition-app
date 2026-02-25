@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Nutrition - My Recommendations</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <h1><i class="fas fa-apple-alt"></i> Smart Nutrition</h1>
+                <p>Your Personal Fruit Nutrition Advisor</p>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="fruit-advisor.html"><i class="fas fa-search"></i> Fruit Advisor</a></li>
+                    <li><a href="my-recommendations.html" class="active"><i class="fas fa-heart"></i> My Recommendations</a></li>
+                </ul>
+            </nav>
+        </header>
+
+        <main>
+            <h2><i class="fas fa-heart"></i> My Recommendations</h2>
+            
+
+            <div class="stats-grid" style="margin-bottom: 30px;">
+                <div class="stat-card">
+                    <h3><i class="fas fa-calculator"></i> Average Calories (My List)</h3>
+                    <p id="avgCalories">Loading...</p>
+                </div>
+                <div class="stat-card">
+                    <h3><i class="fas fa-candy-cane"></i> Highest Sugar in My List</h3>
+                    <p id="highestSugar">Loading...</p>
+                </div>
+            </div>
+
+
+            <div id="recommendationContainer">
+
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 Smart Nutrition Fruit Advisor. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeEditModal()">&times;</span>
+            <h3><i class="fas fa-edit"></i> Edit Recommendation</h3>
+            <form id="editForm">
+                <input type="hidden" id="editId">
+                <div class="form-group">
+                    <label>Fruit:</label>
+                    <input type="text" id="editFruitName" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Health Goal:</label>
+                    <select id="editHealthGoal" required>
+                        <option value="weight-loss">Weight Loss</option>
+                        <option value="muscle-gain">Muscle Gain</option>
+                        <option value="low-sugar">Low Sugar Intake</option>
+                        <option value="general-health">General Health</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Notes:</label>
+                    <textarea id="editNotes" rows="3"></textarea>
+                </div>
+                <button type="submit" class="btn">Update</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let allFruits = [];
+        let recommendations = [];
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadFruits();
+            loadRecommendations();
+        });
+
+        async function loadFruits() {
+            try {
+                const response = await fetch('https://www.fruityvice.com/api/fruit/all');
+                allFruits = await response.json();
+                loadRecommendations();
+            } catch (error) {
+                console.error('Error loading fruits:', error);
+            }
+        }
+
+        function loadRecommendations() {
+            recommendations = JSON.parse(localStorage.getItem('fruitRecommendations') || '[]');
+            displayRecommendations();
+            calculateAnalysis();
+        }
+
+        function displayRecommendations() {
+            const container = document.getElementById('recommendationContainer');
+            
+            if (recommendations.length === 0) {
+                container.innerHTML = '<div class="alert alert-error">No recommendations yet. Go to Fruit Advisor to add some!</div>';
+                return;
+            }
+
+            container.innerHTML = `
+                <h3><i class="fas fa-list"></i> My Saved Fruits</h3>
+                <div class="card-container">
+                    ${recommendations.map(rec => {
+                        const fruit = allFruits.find(f => f.name === rec.fruitName) || { nutritions: {} };
+                        const nutrition = fruit.nutritions || {};
+                        
+                        return `
+                            <div class="card">
+                                <h3><i class="fas fa-apple-alt"></i> ${rec.fruitName}</h3>
+                                <p><strong>Goal:</strong> ${rec.healthGoal.replace('-', ' ')}</p>
+                                <p><strong>Added:</strong> ${rec.date}</p>
+                                ${rec.notes ? `<p><strong>Notes:</strong> ${rec.notes}</p>` : ''}
+                                <div class="nutrition-info" style="margin: 10px 0;">
+                                    <p><strong>Calories:</strong> ${nutrition.calories || 'N/A'} kcal</p>
+                                    <p><strong>Sugar:</strong> ${nutrition.sugar || 'N/A'}g</p>
+                                </div>
+                                <div>
+                                    <button class="btn btn-small" onclick="editRecommendation(${rec.id})">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </button>
+                                    <button class="btn btn-small btn-danger" onclick="deleteRecommendation(${rec.id})">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function calculateAnalysis() {
+            if (recommendations.length === 0 || allFruits.length === 0) {
+                document.getElementById('avgCalories').innerHTML = 'Add fruits first';
+                document.getElementById('highestSugar').innerHTML = 'Add fruits first';
+                return;
+            }
+
+            let totalCalories = 0;
+            let validCount = 0;
+            
+            recommendations.forEach(rec => {
+                const fruit = allFruits.find(f => f.name === rec.fruitName);
+                if (fruit && fruit.nutritions && fruit.nutritions.calories) {
+                    totalCalories += fruit.nutritions.calories;
+                    validCount++;
+                }
+            });
+            
+            const avgCalories = validCount > 0 ? (totalCalories / validCount).toFixed(1) : 0;
+            document.getElementById('avgCalories').innerHTML = avgCalories + ' kcal';
+
+            let highestSugar = 0;
+            let highestSugarFruit = '';
+            
+            recommendations.forEach(rec => {
+                const fruit = allFruits.find(f => f.name === rec.fruitName);
+                if (fruit && fruit.nutritions && fruit.nutritions.sugar) {
+                    const sugar = fruit.nutritions.sugar;
+                    if (sugar > highestSugar) {
+                        highestSugar = sugar;
+                        highestSugarFruit = rec.fruitName;
+                    }
+                }
+            });
+            
+            document.getElementById('highestSugar').innerHTML = 
+                highestSugarFruit ? `${highestSugarFruit} (${highestSugar.toFixed(1)}g)` : 'N/A';
+        }
+
+        function editRecommendation(id) {
+            const rec = recommendations.find(r => r.id === id);
+            if (rec) {
+                document.getElementById('editId').value = rec.id;
+                document.getElementById('editFruitName').value = rec.fruitName;
+                document.getElementById('editHealthGoal').value = rec.healthGoal;
+                document.getElementById('editNotes').value = rec.notes || '';
+                document.getElementById('editModal').style.display = 'block';
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').style.display = 'none';
+        }
+
+        function deleteRecommendation(id) {
+            if (confirm('Delete this recommendation?')) {
+                recommendations = recommendations.filter(r => r.id !== id);
+                localStorage.setItem('fruitRecommendations', JSON.stringify(recommendations));
+                loadRecommendations();
+            }
+        }
+
+        document.getElementById('editForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const id = parseInt(document.getElementById('editId').value);
+            const index = recommendations.findIndex(r => r.id === id);
+            
+            if (index !== -1) {
+                recommendations[index].healthGoal = document.getElementById('editHealthGoal').value;
+                recommendations[index].notes = document.getElementById('editNotes').value;
+                recommendations[index].date = new Date().toLocaleDateString() + ' (Updated)';
+                
+                localStorage.setItem('fruitRecommendations', JSON.stringify(recommendations));
+                closeEditModal();
+                loadRecommendations();
+            }
+        });
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('editModal');
+            if (event.target == modal) closeEditModal();
+        };
+    </script>
+</body>
+</html>

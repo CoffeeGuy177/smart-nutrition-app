@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Nutrition - Fruit Advisor</title>
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <h1><i class="fas fa-apple-alt"></i> Smart Nutrition</h1>
+                <p>Your Personal Fruit Nutrition Advisor</p>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="fruit-advisor.html" class="active"><i class="fas fa-search"></i> Fruit Advisor</a></li>
+                    <li><a href="my-recommendations.html"><i class="fas fa-heart"></i> My Recommendations</a></li>
+                </ul>
+            </nav>
+        </header>
+
+        <main>
+ 
+            <div class="hero">
+                <h2><i class="fas fa-apple-alt"></i> Smart Nutrition Fruit Advisor</h2>
+                <p>Browse fruits and their nutritional information. Click "Recommend" to add to your personal list.</p>
+            </div>
+
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="Search fruits by name...">
+                <button class="btn" onclick="searchFruits()"><i class="fas fa-search"></i> Search</button>
+            </div>
+
+            <div id="fruitContainer" class="card-container">
+
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 Smart Nutrition Fruit Advisor. All rights reserved.</p>
+        </footer>
+    </div>
+
+
+    <div id="recommendModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h3><i class="fas fa-heart"></i> Add to Recommendations</h3>
+            <form id="recommendForm">
+                <input type="hidden" id="fruitName">
+                <div class="form-group">
+                    <label>Health Goal:</label>
+                    <select id="healthGoal" required>
+                        <option value="weight-loss">Weight Loss</option>
+                        <option value="muscle-gain">Muscle Gain</option>
+                        <option value="low-sugar">Low Sugar Intake</option>
+                        <option value="general-health">General Health</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Notes:</label>
+                    <textarea id="notes" rows="3" placeholder="Why do you recommend this fruit?"></textarea>
+                </div>
+                <button type="submit" class="btn">Add Recommendation</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let allFruits = [];
+
+        document.addEventListener('DOMContentLoaded', loadFruits);
+
+        async function loadFruits() {
+            try {
+                const response = await fetch('https://www.fruityvice.com/api/fruit/all');
+                allFruits = await response.json();
+                displayFruits(allFruits);
+            } catch (error) {
+                document.getElementById('fruitContainer').innerHTML = 
+                    '<div class="alert alert-error">Error loading fruits. Please check your internet connection.</div>';
+            }
+        }
+
+        function displayFruits(fruits) {
+            const container = document.getElementById('fruitContainer');
+            
+            if (fruits.length === 0) {
+                container.innerHTML = '<div class="alert alert-error">No fruits found.</div>';
+                return;
+            }
+
+            container.innerHTML = fruits.map(fruit => {
+                const nutrition = fruit.nutritions || {};
+                return `
+                    <div class="card">
+                        <h3><i class="fas fa-apple-alt"></i> ${fruit.name}</h3>
+                        <p><strong>Family:</strong> ${fruit.family || 'N/A'}</p>
+                        <div class="nutrition-info">
+                            <p><strong>Calories:</strong> ${nutrition.calories || 'N/A'} kcal</p>
+                            <p><strong>Sugar:</strong> ${nutrition.sugar || 'N/A'}g</p>
+                            <p><strong>Protein:</strong> ${nutrition.protein || 'N/A'}g</p>
+                            <p><strong>Fat:</strong> ${nutrition.fat || 'N/A'}g</p>
+                            <p><strong>Carbs:</strong> ${nutrition.carbohydrates || 'N/A'}g</p>
+                        </div>
+                        <button class="btn btn-small" onclick="openModal('${fruit.name}')">
+                            <i class="fas fa-heart"></i> Recommend
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function searchFruits() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            if (searchTerm === '') {
+                displayFruits(allFruits);
+            } else {
+                const filtered = allFruits.filter(f => f.name.toLowerCase().includes(searchTerm));
+                displayFruits(filtered);
+            }
+        }
+
+        function openModal(fruitName) {
+            document.getElementById('fruitName').value = fruitName;
+            document.getElementById('recommendModal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('recommendModal').style.display = 'none';
+            document.getElementById('recommendForm').reset();
+        }
+
+        document.getElementById('recommendForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const fruitName = document.getElementById('fruitName').value;
+            const healthGoal = document.getElementById('healthGoal').value;
+            const notes = document.getElementById('notes').value;
+            
+            const recommendations = JSON.parse(localStorage.getItem('fruitRecommendations') || '[]');
+            
+            recommendations.push({
+                id: Date.now(),
+                fruitName,
+                healthGoal,
+                notes,
+                date: new Date().toLocaleDateString()
+            });
+            
+            localStorage.setItem('fruitRecommendations', JSON.stringify(recommendations));
+            
+            alert('Fruit added to your recommendations!');
+            closeModal();
+        });
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('recommendModal');
+            if (event.target == modal) closeModal();
+        };
+    </script>
+</body>
+</html>
